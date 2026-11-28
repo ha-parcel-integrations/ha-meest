@@ -10,7 +10,10 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.meest.account.parcels import (
     MODE_RECEIVER,
@@ -247,6 +250,35 @@ async def test_untrack_works_when_the_hub_is_not_loaded(hass):
     )
     assert entry.options[CONF_PARCELS] == []
     entry.mock_state(hass, ConfigEntryState.LOADED)
+
+
+async def test_untrack_forgets_the_value_while_the_hub_is_not_loaded(
+    hass, hass_storage
+):
+    entry = _hub([CODE])
+    entry.add_to_hass(hass)
+    key = f"{DOMAIN}.contents.{entry.entry_id}"
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {"by_code": {CODE: SHOES, OTHER_CODE: "Socks"}},
+    }
+    async_setup_services(hass)
+    entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+
+    await _call(hass, "untrack_parcel", tracking_code=CODE)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    await hass.async_block_till_done()
+
+    assert entry.options[CONF_PARCELS] == []
+    assert hass_storage[key]["data"] == {"by_code": {OTHER_CODE: "Socks"}}
+
+    await _call(hass, "track_parcel", tracking_code=CODE)
+    entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    with patch(GET_PARCEL, new=_fetch()):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert _contents(entry, CODE) is None
 
 
 # --- no poll -----------------------------------------------------------------
