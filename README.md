@@ -51,6 +51,7 @@ A custom Home Assistant integration that tracks your [Meest](https://meest.com) 
 - For **Tracking codes**: nothing but the tracking numbers
 - For **Account**: a Meest account (the one you use on the Meest website or app)
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (recommended)
@@ -66,6 +67,7 @@ Restart Home Assistant if it asks you to.
 ### Manual
 
 Copy `custom_components/meest` into your `config/custom_components/` folder and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
