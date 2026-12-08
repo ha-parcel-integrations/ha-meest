@@ -75,6 +75,11 @@ def _default_options() -> dict[str, Any]:
     }
 
 
+_PASSWORD_SELECTOR = selector.TextSelector(
+    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+)
+
+
 class MeestConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the UI-driven configuration flow for the Meest integration."""
 
@@ -139,7 +144,10 @@ class MeestConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id=SOURCE_ACCOUNT,
             data_schema=vol.Schema(
-                {vol.Required(CONF_LOGIN): str, vol.Required(CONF_PASSWORD): str}
+                {
+                    vol.Required(CONF_LOGIN): str,
+                    vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
+                }
             ),
             errors=errors,
         )
@@ -171,7 +179,7 @@ class MeestConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(entry, data_updates=tokens)
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR}),
             description_placeholders={"login": entry.data[CONF_LOGIN]},
             errors=errors,
         )
