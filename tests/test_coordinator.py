@@ -25,6 +25,7 @@ from custom_components.meest.const import (
     ParcelStatus,
 )
 from custom_components.meest.coordinator import (
+    _ANCHOR_SLACK,
     MeestCoordinator,
     _hottest_tier_minutes,
     _in_quiet_window,
@@ -99,15 +100,17 @@ def test_no_tier_suspends_polling():
 
 
 def test_inside_the_quiet_window_waits_for_the_anchor():
-    assert _next_update_interval(_local(2), MID_INTERVAL_MINUTES, "e") == timedelta(
-        hours=4
+    assert (
+        _next_update_interval(_local(2), MID_INTERVAL_MINUTES, "e")
+        == timedelta(hours=4) + _ANCHOR_SLACK
     )
 
 
 def test_a_candidate_landing_in_the_window_is_clamped_to_the_anchor():
     now = _local(23, 50)
     assert (
-        _next_update_interval(now, MID_INTERVAL_MINUTES, "e") == _next_anchor(now) - now
+        _next_update_interval(now, MID_INTERVAL_MINUTES, "e")
+        == _next_anchor(now) - now + _ANCHOR_SLACK
     )
 
 
@@ -266,3 +269,16 @@ async def test_device_id_is_resolved_and_cached(hass):
     )
     assert coordinator._device_id() == device.id
     assert coordinator._device_id() == device.id
+
+
+def test_a_poll_just_before_an_anchor_does_not_loop():
+    # Home Assistant can fire the anchor poll up to a second early; its
+    # follow-up must still land past the anchor, not a moment later.
+    for anchor in (
+        datetime(2026, 1, 2, 0, 0, tzinfo=UTC),
+        datetime(2026, 1, 2, 6, 0, tzinfo=UTC),
+    ):
+        early = anchor - timedelta(milliseconds=500)
+        interval = _next_update_interval(early, HOT_INTERVAL_MINUTES, "entry-1")
+        assert interval is not None
+        assert early + interval - timedelta(seconds=1) > anchor

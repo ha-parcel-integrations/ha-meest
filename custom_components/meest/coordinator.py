@@ -90,6 +90,12 @@ def _hottest_tier_minutes(active_parcels: list[dict], now: datetime) -> int:
     return MID_INTERVAL_MINUTES
 
 
+# Home Assistant floors the loop time when it schedules a refresh, so a poll
+# aimed exactly at an anchor can fire up to a second early, land just outside
+# the quiet window and reschedule itself for the same anchor in a tight loop.
+_ANCHOR_SLACK = timedelta(seconds=2)
+
+
 def _next_update_interval(
     now: datetime, tier_minutes: int | None, entry_id: str
 ) -> timedelta | None:
@@ -102,11 +108,11 @@ def _next_update_interval(
     if tier_minutes is None:
         return None
     if _in_quiet_window(now):
-        return _next_anchor(now) - now
+        return _next_anchor(now) - now + _ANCHOR_SLACK
     stagger = timedelta(minutes=_stagger_minutes(entry_id))
     candidate = now + timedelta(minutes=tier_minutes) + stagger
     if _in_quiet_window(candidate):
-        return _next_anchor(now) - now
+        return _next_anchor(now) - now + _ANCHOR_SLACK
     return candidate - now
 
 
