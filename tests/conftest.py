@@ -10,14 +10,33 @@ from pytest_homeassistant_custom_component.plugins import hass  # noqa: F401
 from custom_components.meest import status
 from custom_components.meest.account import (
     client as account_client,
+    coordinator as account_coordinator,
     parcels as account_parcels,
 )
 from custom_components.meest.tracking import api as tracking_api
 
 
+def pytest_configure(config):
+    """Register the marker that lets a test into the maintenance hour."""
+    config.addinivalue_line(
+        "markers", "maintenance: run with the real account maintenance window"
+    )
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Make ``custom_components.meest`` loadable from config-flow / setup tests."""
+
+
+@pytest.fixture(autouse=True)
+def outside_account_maintenance(request, monkeypatch):
+    """Keep the wall clock from landing a test in the nightly maintenance hour.
+
+    A test that exercises the window opts out with ``@pytest.mark.maintenance``
+    and pins the clock itself.
+    """
+    if request.node.get_closest_marker("maintenance") is None:
+        monkeypatch.setattr(account_coordinator, "maintenance_end", lambda _: None)
 
 
 @pytest.fixture(autouse=True)

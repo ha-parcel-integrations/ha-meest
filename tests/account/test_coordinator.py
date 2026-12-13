@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import logging
 from unittest.mock import AsyncMock
+from zoneinfo import ZoneInfo
 
 import aiohttp
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -16,9 +18,14 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.meest.account.client import (
     MeestAccountApiError,
+    MeestAccountMaintenance,
     MeestAccountReauthRequired,
 )
-from custom_components.meest.account.coordinator import MeestAccountCoordinator
+from custom_components.meest.account.coordinator import (
+    MAINTENANCE_MESSAGE,
+    MeestAccountCoordinator,
+    maintenance_end,
+)
 from custom_components.meest.account.parcels import MODE_RECEIVER, MODE_SENDER
 from custom_components.meest.const import (
     CONF_DELIVERED_FILTER_AMOUNT,
@@ -27,6 +34,7 @@ from custom_components.meest.const import (
     DOMAIN,
     ParcelStatus,
 )
+from custom_components.meest.coordinator import _ANCHOR_SLACK
 from tests.payloads import account_events, account_record, account_sent_record
 
 
@@ -255,3 +263,65 @@ async def test_a_resolved_record_does_not_fetch_history(hass):
     await coordinator._async_update_data()
 
     assert client.async_get_history.await_count == 0
+
+
+KYIV = ZoneInfo("Europe/Kyiv")
+
+
+def _kyiv(hour, minute=0):
+    return datetime(2026, 12, 13, hour, minute, tzinfo=KYIV)
+
+
+@pytest.mark.maintenance
+def test_maintenance_window_is_the_first_hour_in_kyiv():
+    assert maintenance_end(_kyiv(0, 24)) == _kyiv(1)
+    assert maintenance_end(_kyiv(23, 59)) is None
+    assert maintenance_end(_kyiv(1)) is None
+    # 23:30 in Amsterdam is 00:30 in Kyiv
+    amsterdam = datetime(2026, 12, 13, 23, 30, tzinfo=ZoneInfo("Europe/Amsterdam"))
+    assert maintenance_end(amsterdam) == _kyiv(1) + timedelta(days=1)
+
+
+@pytest.mark.maintenance
+async def test_a_poll_landing_in_maintenance_waits_until_it_ends(hass):
+    coordinator, _, _ = _setup(hass)
+    now = _kyiv(23, 40)
+    assert coordinator._clamp_interval(now, timedelta(minutes=45)) == (
+        timedelta(minutes=80) + _ANCHOR_SLACK
+    )
+    assert coordinator._clamp_interval(now, timedelta(minutes=15)) == timedelta(
+        minutes=15
+    )
+    assert coordinator._clamp_interval(now, None) is None
+
+
+@pytest.mark.maintenance
+async def test_during_maintenance_the_last_parcels_stay(hass, freezer):
+    coordinator, client, _ = _setup(hass, received=[account_record()])
+    freezer.move_to(_kyiv(12))
+    coordinator.data = await coordinator._async_update_data()
+    freezer.move_to(_kyiv(0, 30))
+    client.async_get_parcels.reset_mock()
+
+    data = await coordinator._async_update_data()
+
+    assert data is coordinator.data
+    client.async_get_parcels.assert_not_awaited()
+    assert coordinator.update_interval == timedelta(minutes=30) + _ANCHOR_SLACK
+
+
+@pytest.mark.maintenance
+async def test_a_first_refresh_during_maintenance_says_why(hass, freezer):
+    coordinator, client, _ = _setup(hass)
+    freezer.move_to(_kyiv(0, 30))
+    with pytest.raises(UpdateFailed, match="nightly maintenance"):
+        await coordinator._async_update_data()
+    client.async_get_parcels.assert_not_awaited()
+
+
+async def test_the_maintenance_page_outside_the_window_says_why(hass):
+    coordinator, client, _ = _setup(hass)
+    client.async_get_parcels.side_effect = MeestAccountMaintenance("x", status_code=500)
+    with pytest.raises(UpdateFailed) as err:
+        await coordinator._async_update_data()
+    assert str(err.value) == MAINTENANCE_MESSAGE

@@ -77,6 +77,11 @@ MAX_BODY_BYTES = 1_000_000
 # Account source: the user's own Meest login. The tokens, never the password,
 # are stored in the config entry.
 ACCOUNT_API_URL = "https://api.meest.com/v3.0/"
+# The account backend goes offline every night for its own update and answers
+# every call with a 500 until it is back.
+ACCOUNT_MAINTENANCE_TIME_ZONE = "Europe/Kyiv"
+ACCOUNT_MAINTENANCE_START_HOUR = 0
+ACCOUNT_MAINTENANCE_END_HOUR = 1
 CONF_LOGIN = "login"
 CONF_TOKEN = "token"
 CONF_REFRESH_TOKEN = "refresh_token"

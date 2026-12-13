@@ -25,6 +25,10 @@ MAX_REFRESHES = 2
 
 TokenCallback = Callable[[dict[str, str]], Awaitable[None]]
 
+# Phrases from the plain-text page the backend serves instead of an answer
+# while it is offline for its update.
+_MAINTENANCE_MARKERS = ("ПОНОВЛЕННЯ", "інформаційною базою")
+
 _LIST_KEYS = ("parcelsForRequestedPage", "parcels", "items", "result")
 _warned_shapes: set[str] = set()
 
@@ -38,6 +42,10 @@ class MeestAccountApiError(Exception):
         self.status_code = status_code
 
 
+class MeestAccountMaintenance(MeestAccountApiError):
+    """The account backend is offline for its own maintenance."""
+
+
 class MeestAccountInvalidCredentials(MeestAccountApiError):
     """The supplied login was rejected."""
 
@@ -48,6 +56,10 @@ class MeestAccountReauthRequired(MeestAccountApiError):
 
 class _Unauthorized(Exception):
     """A rejected token on a read; resolved by the refresh ladder."""
+
+
+def _is_maintenance_page(text: str) -> bool:
+    return any(marker in text for marker in _MAINTENANCE_MARKERS)
 
 
 def _unwrap(body: Any) -> Any:
@@ -168,6 +180,12 @@ class MeestAccountClient:
                 raise MeestAccountApiError(
                     "account API redirected instead of answering",
                     status_code=status,
+                )
+            if status >= 500 and _is_maintenance_page(
+                await response.text(errors="replace")
+            ):
+                raise MeestAccountMaintenance(
+                    "account API is down for maintenance", status_code=status
                 )
             if status != 200:
                 raise MeestAccountApiError(

@@ -210,17 +210,26 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
             # The base class keeps the last interval after a failure, which
             # after an overnight poll is the whole quiet window.
             now = dt_util.now()
-            self.update_interval = _next_update_interval(
+            self.update_interval = self._clamp_interval(
                 now,
-                _hottest_tier_minutes(
-                    (self.data or {}).get("incoming_active", []), now
+                _next_update_interval(
+                    now,
+                    _hottest_tier_minutes(
+                        (self.data or {}).get("incoming_active", []), now
+                    ),
+                    self.config_entry.entry_id,
                 ),
-                self.config_entry.entry_id,
             )
             raise
 
     async def _async_poll(self) -> Buckets:
         raise NotImplementedError
+
+    def _clamp_interval(
+        self, now: datetime, interval: timedelta | None
+    ) -> timedelta | None:
+        """Let a source move its next poll away from its own outages."""
+        return interval
 
     def _publish(self, incoming: list[dict], outgoing: list[dict]) -> Buckets:
         """Split, sort, fire events and reschedule from one cycle's parcels."""
@@ -259,8 +268,11 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
             self._current_tier_minutes = None
         else:
             self._current_tier_minutes = _hottest_tier_minutes(incoming_active, now)
-        self.update_interval = _next_update_interval(
-            now, self._current_tier_minutes, self.config_entry.entry_id
+        self.update_interval = self._clamp_interval(
+            now,
+            _next_update_interval(
+                now, self._current_tier_minutes, self.config_entry.entry_id
+            ),
         )
 
         return {

@@ -194,6 +194,15 @@ passes `credential=True`, so `400`/`401`/`403` and an error envelope all mean
 single-use per account; the README warns that signing in to the app can sign
 Home Assistant out.
 
+**The account backend goes down every night, 00:00–01:00 Kyiv time.** It
+answers every call with a `500` and a plain-text maintenance page (seen live
+on 2026-12-13), before it even checks the token. The account source does not
+poll in that hour and keeps its last parcels; a first refresh inside it fails
+with a message that names the maintenance, and so does the page itself when it
+turns up at any other time. Tracking by code runs on another backend and is
+not affected. Tests are kept out of the window by a `conftest` fixture unless
+marked `maintenance`, because CI runs at all hours.
+
 **Account credentials: tokens are stored, the password never is.** The login
 is exchanged once; the token pair is written back to the entry whenever it
 rotates, a rejected read is refreshed and retried at most twice, and a

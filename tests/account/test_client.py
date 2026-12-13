@@ -13,6 +13,7 @@ from custom_components.meest.account.client import (
     MeestAccountApiError,
     MeestAccountClient,
     MeestAccountInvalidCredentials,
+    MeestAccountMaintenance,
     MeestAccountReauthRequired,
 )
 from custom_components.meest.const import ACCOUNT_PLATFORM
@@ -40,6 +41,9 @@ class _Ctx:
 
     async def __aexit__(self, *exc):
         return False
+
+    async def text(self, errors="strict"):
+        return self._body if isinstance(self._body, str) else ""
 
     async def json(self, content_type=None):
         if isinstance(self._body, Exception):
@@ -183,6 +187,26 @@ async def test_other_statuses_are_api_errors_with_the_code(status):
     with pytest.raises(MeestAccountApiError) as err:
         await _client(session).async_get_parcels("receiver")
     assert err.value.status_code == status
+
+
+MAINTENANCE_PAGE = (
+    "\ufeffПочаток сеансу з інформаційною базою заборонений.\n"
+    "ПОНОВЛЕННЯ 1С 00:00 - 01:00"
+)
+
+
+async def test_the_maintenance_page_is_recognised():
+    session = _Session((500, MAINTENANCE_PAGE))
+    with pytest.raises(MeestAccountMaintenance) as err:
+        await _client(session).async_get_parcels("in")
+    assert err.value.status_code == 500
+
+
+async def test_another_500_page_is_a_plain_api_error():
+    session = _Session((500, "Internal Server Error"))
+    with pytest.raises(MeestAccountApiError) as err:
+        await _client(session).async_get_parcels("in")
+    assert not isinstance(err.value, MeestAccountMaintenance)
 
 
 async def test_invalid_json_is_an_api_error():
