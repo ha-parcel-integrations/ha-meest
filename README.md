@@ -13,7 +13,7 @@
 
 A custom Home Assistant integration that tracks your [Meest](https://meest.com) parcels in **Ukraine** — both domestic shipments and parcels Meest brings in from abroad, once they are on Meest's own network. Choose either tracking codes, which need no account, or your own Meest account.
 
-> **Pre-release.** Tracking by code has been confirmed on real parcels. The account source has **not** been confirmed against a real account yet, so treat it as experimental: it may show fewer fields than listed below, or fail on a response it has not seen. Unfamiliar answers are logged as warnings with a link to report them.
+> **Not everything is confirmed yet.** Tracking by code has been confirmed on real parcels. The account source has **not** been confirmed against a real account yet, so treat it as experimental: it may show fewer fields than listed below, or fail on a response it has not seen. Unfamiliar answers are logged as warnings with a link to report them.
 
 ## Contents
 
