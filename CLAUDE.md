@@ -132,8 +132,7 @@ session, in both directions: setting up an entry signs the carrier's app out,
 and signing in on the app disconnects Home Assistant. Claiming to be a
 different client was tried on 2026-11-11 and bought no second session, so the
 integration stays honest about what it identifies as. The config flow and the
-README both warn about this, in the words ha-ppl-cz uses for the same
-behaviour.
+README both warn about this.
 
 **The parcel list is selected by a filter, not by a role.** `MODE_RECEIVER`
 and `MODE_SENDER` hold the two values the carrier understands; the obvious
