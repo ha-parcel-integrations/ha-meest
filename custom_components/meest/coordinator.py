@@ -196,11 +196,20 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
 
     @callback
     def async_reapply_contents(self) -> None:
-        """Re-read the contents store into the published parcels, without a poll."""
-        for parcels in (self.data or {}).values():
-            for parcel in parcels:
-                parcel["contents"] = None
-                self._apply_contents(parcel)
+        """Re-read the contents store into the published parcels, without a poll.
+
+        Publishes new dicts: Home Assistant's current states hold the old ones,
+        so changing those in place would look like no change at all.
+        """
+
+        def reapplied(parcels: list[dict]) -> list[dict]:
+            return [
+                self._apply_contents({**parcel, "contents": None}) for parcel in parcels
+            ]
+
+        self.data = {
+            key: reapplied(parcels) for key, parcels in (self.data or {}).items()
+        }
         self.async_update_listeners()
 
     async def _async_update_data(self) -> Buckets:
