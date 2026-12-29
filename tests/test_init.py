@@ -100,12 +100,8 @@ async def test_account_setup_registers_no_services(hass):
 
     assert entry.state is ConfigEntryState.LOADED
     assert not hass.services.has_service(DOMAIN, "track_parcel")
-    assert (
-        hass.states.get("sensor.meest_user_example_test_incoming_parcels").state == "1"
-    )
-    assert (
-        hass.states.get("sensor.meest_user_example_test_outgoing_parcels").state == "1"
-    )
+    assert hass.states.get("sensor.meest_account_incoming_parcels").state == "1"
+    assert hass.states.get("sensor.meest_account_outgoing_parcels").state == "1"
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

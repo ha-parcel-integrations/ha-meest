@@ -107,7 +107,7 @@ async def test_next_delivery_reads_the_earliest_incoming_window(hass):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    state = hass.states.get("sensor.meest_u_next_delivery")
+    state = hass.states.get("sensor.meest_account_next_delivery")
     assert state.attributes["barcode"] == "N2"
     assert dt_util.parse_datetime(state.state) == when.replace(microsecond=0)
 

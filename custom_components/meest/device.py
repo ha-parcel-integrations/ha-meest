@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import CONF_LOGIN, CONF_SOURCE, DOMAIN, SOURCE_ACCOUNT
+from .const import CONF_SOURCE, DOMAIN, SOURCE_ACCOUNT
 
 CONFIGURATION_URL = "https://meest.com"
 
@@ -20,13 +20,13 @@ ATTRIBUTION = "Data provided by Meest"
 def build_device_info(entry: ConfigEntry) -> DeviceInfo:
     """Return the DeviceInfo shared by every entity of this entry.
 
-    An account entry is named after its login so several accounts stay apart.
+    The login is a phone number, and the device name ends up in entity ids and
+    friendly names that every Home Assistant user can read, so it stays out.
     """
-    login = entry.data.get(CONF_LOGIN)
     is_account = entry.data.get(CONF_SOURCE) == SOURCE_ACCOUNT
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
-        name=f"Meest ({login})" if is_account and login else "Meest",
+        name="Meest account" if is_account else "Meest",
         manufacturer="Meest",
         entry_type=DeviceEntryType.SERVICE,
         configuration_url=CONFIGURATION_URL,
