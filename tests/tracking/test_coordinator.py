@@ -153,6 +153,60 @@ async def test_a_failed_lookup_keeps_last_good_data(hass):
     assert data["incoming_active"][0]["status"] is ParcelStatus.IN_TRANSIT
 
 
+async def test_a_failed_first_fetch_keeps_the_parcel_and_the_polling(hass):
+    """A delivered parcel next to it must not let polling stop."""
+    client = AsyncMock()
+
+    async def _get(code):
+        if code == CODE:
+            raise MeestApiError("HTTP 500")
+        return _delivered(code)
+
+    client.async_get_parcel.side_effect = _get
+    coordinator, _ = _coordinator(
+        hass, [{CONF_TRACKING_CODE: OTHER_CODE}, {CONF_TRACKING_CODE: CODE}], client
+    )
+
+    # The second poll skips the delivered parcel, so every fetch in it fails.
+    for _ in range(2):
+        data = (await coordinator._async_update_data())["incoming_active"]
+
+        assert [parcel["barcode"] for parcel in data] == [CODE]
+        assert data[0]["status"] == ParcelStatus.UNKNOWN
+        assert coordinator.update_interval is not None
+
+
+async def test_a_failed_first_fetch_does_not_fake_a_delivery(hass):
+    """After a restart, a parcel delivered long ago may fail its first fetch."""
+    client = AsyncMock()
+    failing = True
+
+    async def _get(code):
+        if code == CODE:
+            return _in_transit(code)
+        if failing:
+            raise MeestApiError("HTTP 500")
+        return _delivered(code)
+
+    client.async_get_parcel.side_effect = _get
+    coordinator, _ = _coordinator(
+        hass, [{CONF_TRACKING_CODE: CODE}, {CONF_TRACKING_CODE: OTHER_CODE}], client
+    )
+
+    fired = []
+    for suffix in ("parcel_registered", "parcel_status_changed", "parcel_delivered"):
+        hass.bus.async_listen(f"{DOMAIN}_{suffix}", lambda e: fired.append(e))
+
+    await coordinator._async_update_data()
+    await coordinator._async_update_data()
+    failing = False
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert coordinator.delivered_codes == {OTHER_CODE}
+    assert fired == []
+
+
 async def test_all_lookups_failing_with_no_data_raises_update_failed(hass):
     client = AsyncMock()
     client.async_get_parcel.side_effect = aiohttp.ClientConnectionError("down")

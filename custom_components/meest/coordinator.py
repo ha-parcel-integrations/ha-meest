@@ -7,6 +7,7 @@ polling tier — is the same, so it lives here and the two sources cannot drift.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 import hashlib
 import logging
@@ -240,7 +241,12 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
         """Let a source move its next poll away from its own outages."""
         return interval
 
-    def _publish(self, incoming: list[dict], outgoing: list[dict]) -> Buckets:
+    def _publish(
+        self,
+        incoming: list[dict],
+        outgoing: list[dict],
+        never_fetched: Collection[str] = (),
+    ) -> Buckets:
         """Split, sort, fire events and reschedule from one cycle's parcels."""
         active = [p for p in incoming if not p["delivered"]]
         delivered_sorted = sort_parcels_by_ts(
@@ -255,8 +261,14 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
         )
 
         # Events and remembered state cover every parcel; the retention option
-        # only limits what the delivered sensors show.
-        seen_incoming = incoming_active + delivered_sorted
+        # only limits what the delivered sensors show. A never-fetched parcel
+        # stays out: its placeholder status is not the carrier's, and the first
+        # real one would otherwise fire as a change or a delivery.
+        seen_incoming = [
+            parcel
+            for parcel in incoming_active + delivered_sorted
+            if parcel["barcode"] not in never_fetched
+        ]
         fire_incoming_change_events(
             self.hass,
             seen_incoming,
@@ -266,7 +278,11 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
         )
         self._known_state = snapshot_states(seen_incoming)
         self._known_delivery_times = snapshot_delivery_times(seen_incoming)
-        seen_outgoing = out_active + out_delivered_sorted
+        seen_outgoing = [
+            parcel
+            for parcel in out_active + out_delivered_sorted
+            if parcel["barcode"] not in never_fetched
+        ]
         fire_outgoing_change_events(
             self.hass, seen_outgoing, self._known_outgoing_state, self._device_id()
         )

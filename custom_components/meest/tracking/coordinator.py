@@ -111,6 +111,13 @@ class MeestTrackingCoordinator(MeestCoordinator):
         if to_fetch and errors == len(to_fetch) and not raws:
             raise UpdateFailed("Meest unreachable for all tracked parcels")
 
+        # A parcel that has never been fetched successfully still needs its
+        # place in the data: without it the sensor is dropped from the registry
+        # and polling can stop before the parcel is ever retried.
+        never_fetched = {code for code in to_fetch if code not in raws}
+        for code in never_fetched:
+            raws[code] = {}
+
         include_history = self.include_history
         parcels = {
             code: self._apply_contents(
@@ -130,4 +137,4 @@ class MeestTrackingCoordinator(MeestCoordinator):
 
         if not to_fetch or errors < len(to_fetch):
             self._stamp_success()
-        return self._publish(incoming, outgoing)
+        return self._publish(incoming, outgoing, never_fetched)
