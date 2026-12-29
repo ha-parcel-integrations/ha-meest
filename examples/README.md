@@ -8,8 +8,8 @@ Ready-to-paste Home Assistant snippets for the Meest integration.
 | [`dashboards/`](dashboards/) | A Lovelace card that starts tracking a parcel from a text box. |
 
 The entity IDs assume the **Tracking codes** entry. An **Account** entry
-carries the account login in its entity IDs
-(`sensor.meest_<login>_incoming_parcels`), so adjust them to match.
+has its own entity IDs
+(`sensor.meest_account_incoming_parcels`), so adjust them to match.
 
 **Feeding Meest from e-mail:** a **Tracking codes** entry follows only the
 parcels you register with it. [`automations/track_parcels_from_email.yaml`](automations/track_parcels_from_email.yaml)

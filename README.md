@@ -139,7 +139,7 @@ Standard HA removal applies: **Settings → Devices & Services → Meest → ⋮
 | `calendar.meest_deliveries` | Read-only calendar of expected deliveries, no extra API calls |
 | `sensor.meest_last_successful_update` | Diagnostic: when Meest was last polled successfully |
 
-A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically. An account entry's entity IDs carry the account login.
+A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically. An account entry's entity IDs start with `meest_account`. With several accounts, rename the devices to tell them apart. Entities created before 1.0.3 keep their old entity IDs.
 
 ### What each source provides
 
