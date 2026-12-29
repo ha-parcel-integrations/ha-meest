@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import aiohttp
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -131,7 +132,7 @@ class MeestConfigFlow(ConfigFlow, domain=DOMAIN):
                     tokens = await client.async_login(login, password)
                 except MeestAccountInvalidCredentials:
                     errors["base"] = "invalid_auth"
-                except MeestAccountApiError:
+                except (MeestAccountApiError, aiohttp.ClientError, TimeoutError):
                     errors["base"] = "cannot_connect"
                 else:
                     await self.async_set_unique_id(f"account:{login.lower()}")
@@ -171,7 +172,7 @@ class MeestConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
             except MeestAccountInvalidCredentials:
                 errors["base"] = "invalid_auth"
-            except MeestAccountApiError:
+            except (MeestAccountApiError, aiohttp.ClientError, TimeoutError):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(entry.unique_id)

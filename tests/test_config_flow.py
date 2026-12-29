@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+import aiohttp
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
@@ -109,6 +110,8 @@ async def test_account_source_stores_tokens_never_the_password(hass):
     [
         (MeestAccountInvalidCredentials("x"), "invalid_auth"),
         (MeestAccountApiError("x"), "cannot_connect"),
+        (aiohttp.ClientError("x"), "cannot_connect"),
+        (TimeoutError(), "cannot_connect"),
     ],
 )
 async def test_account_errors_are_shown(hass, error, key):
@@ -189,6 +192,8 @@ async def test_reauth_replaces_only_the_tokens(hass):
     [
         (MeestAccountInvalidCredentials("x"), "invalid_auth"),
         (MeestAccountApiError("x"), "cannot_connect"),
+        (aiohttp.ClientError("x"), "cannot_connect"),
+        (TimeoutError(), "cannot_connect"),
     ],
 )
 async def test_reauth_errors(hass, error, key):
