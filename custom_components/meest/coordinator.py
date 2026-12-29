@@ -263,11 +263,13 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
         # Events and remembered state cover every parcel; the retention option
         # only limits what the delivered sensors show. A never-fetched parcel
         # stays out: its placeholder status is not the carrier's, and the first
-        # real one would otherwise fire as a change or a delivery.
+        # real one would otherwise fire as a change or a delivery. One already
+        # known keeps its remembered state.
         seen_incoming = [
             parcel
             for parcel in incoming_active + delivered_sorted
             if parcel["barcode"] not in never_fetched
+            or parcel["barcode"] in (self._known_state or {})
         ]
         fire_incoming_change_events(
             self.hass,
@@ -282,6 +284,7 @@ class MeestCoordinator(DataUpdateCoordinator[Buckets]):
             parcel
             for parcel in out_active + out_delivered_sorted
             if parcel["barcode"] not in never_fetched
+            or parcel["barcode"] in (self._known_outgoing_state or {})
         ]
         fire_outgoing_change_events(
             self.hass, seen_outgoing, self._known_outgoing_state, self._device_id()

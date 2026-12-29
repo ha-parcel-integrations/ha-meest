@@ -207,6 +207,40 @@ async def test_a_failed_first_fetch_does_not_fake_a_delivery(hass):
     assert fired == []
 
 
+async def test_a_failed_fetch_does_not_forget_an_unknown_parcel(hass):
+    """Its delivery must still fire when a request failed in between."""
+    client = AsyncMock()
+    step = "unknown"
+
+    async def _get(code):
+        if code == CODE:
+            return _in_transit(code)
+        if step == "unknown":
+            return None
+        if step == "failing":
+            raise MeestApiError("HTTP 500")
+        return _delivered(code)
+
+    client.async_get_parcel.side_effect = _get
+    coordinator, _ = _coordinator(
+        hass, [{CONF_TRACKING_CODE: CODE}, {CONF_TRACKING_CODE: OTHER_CODE}], client
+    )
+
+    fired = []
+    for suffix in ("parcel_registered", "parcel_status_changed", "parcel_delivered"):
+        hass.bus.async_listen(f"{DOMAIN}_{suffix}", lambda e: fired.append(e))
+
+    await coordinator._async_update_data()
+    step = "failing"
+    await coordinator._async_update_data()
+    step = "delivered"
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert coordinator.delivered_codes == {OTHER_CODE}
+    assert [event.event_type for event in fired] == [f"{DOMAIN}_parcel_delivered"]
+
+
 async def test_all_lookups_failing_with_no_data_raises_update_failed(hass):
     client = AsyncMock()
     client.async_get_parcel.side_effect = aiohttp.ClientConnectionError("down")
